@@ -18,7 +18,8 @@ import { literals } from './js/style-object.ts';
 import type { Literal } from './js/style-object.ts';
 
 /** Atalho barato antes de montar a árvore: sem nada disso no texto, não há o que procurar. */
-const MAY_HAVE_STYLES = /style|component|css|sx=|fill|stroke|chart|color|theme|keyframes|hostbinding|matchmedia/i;
+// `font`, `lineheight`, `letterspacing` e `.text(` cobrem os destinos de texto (Phaser `add.text`, `TextStyle`) sem outra palavra de estilo
+const MAY_HAVE_STYLES = /style|component|css|sx=|fill|stroke|chart|color|theme|keyframes|hostbinding|matchmedia|font|lineheight|letterspacing|\.text\(/i;
 
 export async function parseScript(source: string, file: string, options: ParseOptions = {}): Promise<ParseResult> {
     const collector = new FileCollector(file, source);
