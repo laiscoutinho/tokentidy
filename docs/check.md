@@ -67,6 +67,12 @@ The path is relative to the folder where you ran the command. The summary goes t
 
 Violations make `check` end with exit code `1`; review items never do ([Exit codes](exit-codes.md)).
 
+### Isolated values
+
+A value with no token that appears fewer times than the `generate` minimum (3 by default) is **isolated**: one `#ff0000` in one file does not justify a token yet, so it is not an error and does not change the exit code. The footer counts isolated values apart from the violations, and `--all` lists them as `review` lines. A value that repeats enough to need a token stays a violation, and so does a value that already has a token but no suggestion where it is used.
+
+In `--json`, each finding has a `group` field: `token` (a token fits exactly), `near` (a close token), `candidate` (repeated, no token yet), or `isolated`. Only `isolated` never fails `check`; a finding without a `group` field is a violation too.
+
 With several apps in one repository, `check` also compares them: see [Micro-frontends](micro-frontends.md).
 
 ## Which token fits
@@ -224,6 +230,7 @@ Values, paths and messages in the text output have control characters escaped (`
 | `--config <file>` | Config file (default: `tokentidy.config.json` at the project root) |
 | `--baseline <file>` | Only report violations that are not in this baseline file |
 | `--print-baseline` | Print a baseline of the current violations to the standard output and exit with `0` |
+| `--all` | Also lists the isolated values, which are not errors ([above](#isolated-values)) |
 | `--summary` | Instead of the list: per token type, how many values are hardcoded and how many uses go through a token (see [above](#how-far-along-is-the-project)) |
 | `--format <format>` | `table` (default in a terminal), `text` (default in pipes and CI) or `github`: annotations for [GitHub Actions](ci-and-scripts.md#annotations-on-the-pull-request) |
 

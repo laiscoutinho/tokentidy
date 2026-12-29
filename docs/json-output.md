@@ -49,7 +49,7 @@ Every `--json` output starts with `schemaVersion` (currently `1`). It goes up wh
 |---|---|
 | `root` | The project root |
 | `partial` | `true` when only part of the project was requested: definitions and uses still cover the whole project |
-| `findings` | The violations. `file` is relative to `root` and always uses `/`, also on Windows |
+| `findings` | The violations. `file` is relative to `root` and always uses `/`, also on Windows. `group` says why it is one: `token`, `near`, `candidate`, or `isolated` (isolated values are not violations, [check](check.md#isolated-values)) |
 | `suggestion` | Optional, on a finding: `token`, `match` (`exact` or `near`), `distance` on `near` (px difference, or ΔEOK for colors), `alternatives` on a tie, `nearest` on `near` (up to 3 close tokens, each with `token` and `distance`, closest first; the first is `token`) ([check](check.md#which-token-fits)) |
 | `offset`, `endOffset` | The exact slice of the value in the file (starting at 0, end not included) |
 | `host` | Where the value was written: `css`, `scss`, `sass`, `less`, `html`, `jsx`, `angular-template`, `css-in-js`, `css-string`, `component-prop`, `js-value` |

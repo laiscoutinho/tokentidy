@@ -49,7 +49,7 @@ Toda saída `--json` começa com `schemaVersion` (hoje `1`). O número sobe quan
 |---|---|
 | `root` | A raiz do projeto |
 | `partial` | `true` quando só parte do projeto foi pedida: definições e usos continuam cobrindo o projeto inteiro |
-| `findings` | As violações. `file` é relativo a `root` e sempre usa `/`, também no Windows |
+| `findings` | As violações. `file` é relativo a `root` e sempre usa `/`, também no Windows. `group` diz por que é uma: `token`, `near`, `candidate` ou `isolated` (valores isolados não são violações, [check](check.md#valores-isolados)) |
 | `suggestion` | Opcional, em um achado: `token`, `match` (`exact` ou `near`), `distance` em `near` (diferença em px, ou ΔEOK nas cores), `alternatives` em um empate, `nearest` em `near` (até 3 tokens próximos, cada um com `token` e `distance`, do mais perto ao mais longe; o primeiro é o `token`) ([check](check.md#qual-token-serve)) |
 | `offset`, `endOffset` | O trecho exato do valor no arquivo (começando em 0, fim não incluído) |
 | `host` | Onde o valor foi escrito: `css`, `scss`, `sass`, `less`, `html`, `jsx`, `angular-template`, `css-in-js`, `css-string`, `component-prop`, `js-value` |

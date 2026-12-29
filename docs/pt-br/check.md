@@ -67,6 +67,12 @@ O caminho é relativo à pasta onde você rodou o comando. O resumo vai para a s
 
 Violações fazem o `check` terminar com código de saída `1`; itens de revisão nunca fazem ([Códigos de saída](exit-codes.md)).
 
+### Valores isolados
+
+Um valor sem token que aparece menos vezes que o mínimo do `generate` (3 por padrão) é **isolado**: um `#ff0000` em um só arquivo não justifica um token ainda, então não é um erro e não muda o código de saída. O rodapé conta os valores isolados separados das violações, e o `--all` os lista como linhas `review`. Um valor que se repete o bastante para precisar de token continua sendo violação, e também continua sendo violação um valor que já tem token mas nenhuma sugestão no ponto em que é usado.
+
+No `--json`, cada achado tem o campo `group`: `token` (um token serve exatamente), `near` (um token próximo), `candidate` (repetido, sem token ainda) ou `isolated`. Só `isolated` nunca faz o `check` falhar; um achado sem o campo `group` também é violação.
+
 Com vários apps em um repositório, o `check` também os compara: veja [Micro-frontends](micro-frontends.md).
 
 ## Qual token serve
@@ -224,6 +230,7 @@ Valores, caminhos e mensagens na saída em texto têm caracteres de controle esc
 | `--config <file>` | Arquivo de configuração (padrão: `tokentidy.config.json` na raiz do projeto) |
 | `--baseline <file>` | Só informa violações que não estão neste arquivo de baseline |
 | `--print-baseline` | Mostra na saída padrão um baseline das violações atuais e termina com `0` |
+| `--all` | Lista também os valores isolados, que não são erros ([acima](#valores-isolados)) |
 | `--summary` | No lugar da lista: por tipo de token, quantos valores estão soltos e quantos usos passam por um token (veja [acima](#em-que-pé-está-o-projeto)) |
 | `--format <format>` | `table` (padrão num terminal), `text` (padrão em pipes e no CI) ou `github`: anotações para o [GitHub Actions](ci-and-scripts.md#anotações-no-pull-request) |
 

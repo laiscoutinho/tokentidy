@@ -32,7 +32,7 @@ Then `npm run tokens:check`. Inside npm scripts, `npx` isn't needed.
 
 ## In CI
 
-`check` ends with exit code `1` when a violation is found ([Exit codes](exit-codes.md)), so the CI step fails. Review items and warnings never fail it. A GitHub Actions job:
+`check` ends with exit code `1` when a violation is found ([Exit codes](exit-codes.md)), so the CI step fails. Review items, warnings and isolated values never fail it. A GitHub Actions job:
 
 ```yaml
 name: Design tokens

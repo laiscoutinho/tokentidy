@@ -2,6 +2,10 @@
 
 Each version is a git tag. Versions without a date of their own were released together with the next dated one.
 
+## Unreleased
+
+- Isolated values: a value with no token that appears fewer times than the `generate` minimum (3) is not an error and does not change the exit code. The footer counts it apart; `--all` lists it. Values that repeat or already have a token still fail `check`. `--json` findings have a `group` field.
+
 ## 0.1.0 (first npm release)
 
 The first version on npm. It has everything in 0.0.10 to 0.0.28, listed below.
