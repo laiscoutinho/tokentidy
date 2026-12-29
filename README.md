@@ -71,7 +71,7 @@ The result is an **inconsistent** interface and code that is **hard to maintain*
 | 🏷️ **Generate** | When the project has no tokens, groups repeated values and proposes a token file with familiar names |
 | 🛡️ **Verify** | Predictable output, `--json` and dedicated exit codes to run in CI and pre-commit hooks; `validate` checks the token files |
 
-What sets it apart is **context**: TokenTidy looks at what a value is doing (the property, the selector, the declarations next to it) before deciding whether it should be a token. More in [How it works](docs/how-it-works.md).
+What sets it apart is **context**: each value is read for the property it sets, and the selector, states and declarations around it decide how it is grouped, reviewed and fixed. More in [How it works](docs/how-it-works.md).
 
 ---
 

@@ -27,9 +27,9 @@
 
 A value alone doesn't say whether it should be a token. TokenTidy looks at **what the value is doing**:
 
-- **The same value can mean different things.** `width: 800px` setting the maximum width of the page content is a layout decision, and a token candidate (`--layout-max-width`). The same `800px` as the width of a card is another decision, and isn't merged with the first just because the number is equal.
+- **The same value can mean different things.** `width: 800px` setting the maximum width of the page content is a layout decision. The same `800px` as the width of a card is another decision. Both are reported as the same token candidate by `generate` (the value is the same), but `fix` checks the role before reusing a token: a value only takes a token whose role fits its property and selector.
 - **Different values can mean the same thing.** A `max-width` repeated across page containers with slightly different values is probably one decision written several ways.
-- **Context comes from the code itself:** the property, the selector, which declarations sit next to it, and how often the value repeats in the same role.
+- **Context comes from the code itself:** the property, the selector, which declarations sit next to it, and how often the value repeats in the same role. Detection is per property: a value becomes a token candidate whatever its context. Context decides consolidation of close values, review and token fit in `fix`.
 - **A change may move a value, never a relationship.** Before a close value is replaced, the element is analyzed as a whole: a `:hover` stays different from its base, text keeps its contrast, inner spacing stays smaller than outer spacing, a small button stays smaller than a large one. A change that would break one of these is blocked, with the reason ([coherence guards](fix.md#values-close-to-a-token---approximate)).
 
 ## Principles

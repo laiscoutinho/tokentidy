@@ -71,7 +71,7 @@ O **TokenTidy** ataca dois problemas: **detectar e corrigir desvios** onde já e
 | 🏷️ **Gerar** | Quando o projeto não tem tokens, agrupa os valores repetidos e propõe um arquivo de tokens com nomes conhecidos |
 | 🛡️ **Verificar** | Saída previsível, `--json` e códigos de saída próprios para rodar no CI e em hooks de pre-commit; o `validate` confere os arquivos de tokens |
 
-O diferencial é o **contexto**: o TokenTidy olha o que um valor está fazendo (a propriedade, o seletor, as declarações ao lado) antes de decidir se ele deveria ser um token. Mais em [Como funciona](how-it-works.md).
+O diferencial é o **contexto**: cada valor é lido pela propriedade que define, e o seletor, os estados e as declarações ao redor decidem como ele é agrupado, revisado e corrigido. Mais em [Como funciona](how-it-works.md).
 
 ---
 
