@@ -152,7 +152,9 @@ test('a generated tree older than the code is reported, and only then', async (t
 
     const fresh = await project({ 'a.css': '.b { padding: 10px; gap: 10px; row-gap: 10px; }\n' });
     t.after(() => rm(fresh, { recursive: true }));
-    assert.doesNotMatch(cli(fresh, 'check').stderr, /repeated/);
+    const freshErr = cli(fresh, 'check').stderr;
+    assert.doesNotMatch(freshErr, /--extend/);
+    assert.match(freshErr, /^no tokens in this project yet; run tokentidy generate to create them from 1 repeated value$/m);
 });
 
 test('token/undefined: a name nobody defines, without fallback, used only once', async (t) => {

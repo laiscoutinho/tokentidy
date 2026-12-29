@@ -96,7 +96,13 @@ function printCheckFooter(result: CheckResult, microFrontends: readonly MfeIssue
             lines.push(`  ${exact === 1 ? '1 of them already has' : `${exact} of them already have`} a token: run ${paint('cyan', 'tokentidy fix')} to replace ${exact === 1 ? 'it' : 'them'}.`);
         }
         const repeated = new Set(result.repeatedWithoutToken.map((f) => `${f.type}\u0000${normalizeFinding(f)}`)).size;
-        if (repeated > 0) {
+        if (result.noTokens) {
+            // Sem tokens, "Use instead" fica todo em branco: o rodapé diz por quê e o que fazer
+            lines.push(`  ${findings.length === 1 ? 'It has' : `All ${findings.length} have`} no token to use instead: this project has no tokens yet.`);
+            lines.push(repeated > 0
+                ? `  Run ${paint('cyan', 'tokentidy generate')} to create tokens from the ${count(repeated, 'value that repeats', 'values that repeat')}.`
+                : `  Run ${paint('cyan', 'tokentidy generate')} once values repeat to create tokens from them.`);
+        } else if (repeated > 0) {
             lines.push(`  ${count(repeated, 'value repeats', 'values repeat')} without a token: run ${paint('cyan', 'tokentidy generate')} to create ${repeated === 1 ? 'it' : 'them'}.`);
         }
     }

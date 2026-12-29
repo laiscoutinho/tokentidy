@@ -170,7 +170,10 @@ async function runCheck(paths: string[], options: CheckOptions): Promise<void> {
         const count = (rule: string) => microFrontends.filter((issue) => issue.rule === rule).length;
         console.error(`${projects.length} micro-frontends: ${count('mfe/root-collision')} global token collisions, ${count('mfe/drift')} role drifts, ${count('mfe/version-mismatch')} design-system version mismatches`);
     }
-    if (result.repeatedWithoutToken.length > 0) {
+    if (result.noTokens && result.repeatedWithoutToken.length > 0) {
+        const values = new Set(result.repeatedWithoutToken.map((f) => `${f.type}\u0000${normalizeFinding(f)}`)).size;
+        console.error(`no tokens in this project yet; run tokentidy generate to create them from ${values} repeated ${values === 1 ? 'value' : 'values'}`);
+    } else if (result.repeatedWithoutToken.length > 0) {
         const values = new Set(result.repeatedWithoutToken.map((f) => `${f.type}\u0000${normalizeFinding(f)}`)).size;
         console.error(`${values} repeated ${values === 1 ? 'value has' : 'values have'} no token yet; run tokentidy generate --extend`);
     }

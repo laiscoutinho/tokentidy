@@ -106,6 +106,20 @@ When the tokens folder exists and repeated values have no token, the summary say
 2 repeated values have no token yet; run tokentidy generate --extend
 ```
 
+When the project has no tokens at all, "Use instead" is empty on every row. The table's footer says why and points to `generate`:
+
+```
+✖ 58 hardcoded values in 2 files.
+  All 58 have no token to use instead: this project has no tokens yet.
+  Run tokentidy generate to create tokens from the 4 values that repeat.
+```
+
+The plain output says the same in one line, only when some value repeats enough to become a token:
+
+```
+no tokens in this project yet; run tokentidy generate to create them from 4 repeated values
+```
+
 ## Warnings about tokens
 
 These go to the error output, in the same `file:line:column` format, and never change the exit code.

@@ -106,6 +106,20 @@ Quando a pasta de tokens existe e valores repetidos não têm token, o resumo av
 2 repeated values have no token yet; run tokentidy generate --extend
 ```
 
+Quando o projeto não tem token nenhum, o "Use instead" fica vazio em todas as linhas. O rodapé da tabela diz por quê e aponta o `generate`:
+
+```
+✖ 58 hardcoded values in 2 files.
+  All 58 have no token to use instead: this project has no tokens yet.
+  Run tokentidy generate to create tokens from the 4 values that repeat.
+```
+
+A saída simples diz o mesmo numa linha, só quando algum valor se repete o bastante para virar token:
+
+```
+no tokens in this project yet; run tokentidy generate to create them from 4 repeated values
+```
+
 ## Avisos sobre tokens
 
 Eles vão para a saída de erro, no mesmo formato `arquivo:linha:coluna`, e nunca mudam o código de saída.

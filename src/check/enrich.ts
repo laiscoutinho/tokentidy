@@ -32,6 +32,8 @@ export interface CheckResult extends AnalysisResult {
     unusedTokens: UnusedToken[];
     /** Primitivos usados onde já existe um alias semântico para aquele papel. Nunca falham e o `fix` não mexe. */
     aliasHints: AliasHint[];
+    /** O projeto não tem nenhum token: nada para sugerir, e o próximo passo é o `generate`. */
+    noTokens: boolean;
 }
 
 export interface EnrichOptions {
@@ -52,7 +54,9 @@ export async function enrichCheck(result: AnalysisResult, options: EnrichOptions
 
     const index = await projectTokenIndex(result, tokensDir).catch(() => undefined);
     if (!index || index.size === 0) {
-        return { ...result, repeatedWithoutToken: [], unusedTokens, aliasHints: hints };
+        // Sem token nenhum, todo valor repetido é candidato: a saída diz quantos o `generate` criaria
+        const repeated = index ? repeatedValues(result.findings.filter((f) => !insideTokens(f.file)), index, minOccurrences) : [];
+        return { ...result, repeatedWithoutToken: repeated, unusedTokens, aliasHints: hints, noTokens: index !== undefined };
     }
 
     const candidates = result.findings.filter((f) => !insideTokens(f.file));
@@ -100,6 +104,7 @@ export async function enrichCheck(result: AnalysisResult, options: EnrichOptions
         repeatedWithoutToken: repeatedValues(plan.withoutToken, index, minOccurrences),
         unusedTokens,
         aliasHints: hints,
+        noTokens: false,
     };
 }
 

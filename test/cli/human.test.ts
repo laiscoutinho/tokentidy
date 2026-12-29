@@ -57,6 +57,18 @@ test('check --format table: one table per file, the suggestion in words, and wha
     assert.match(stderr, /^ {2}Not shown: 1 ignored by comment\.$/m);
 }));
 
+test('check --format table without tokens: the footer says why "Use instead" is empty and asks for generate', () => withProject({
+    'a.css': '.a { padding: 10px; }\n.b { padding: 10px; }\n.c { padding: 10px; color: #4f46e5; }\n',
+}, async (dir) => {
+    const { stdout, stderr, status } = cli(dir, 'check', '.', '--format', 'table');
+    assert.equal(status, 1);
+    assert.match(stdout, /1:15 +spacing +padding +10px +—/);
+    assert.match(stderr, /^✖ 4 hardcoded values in 1 file\.$/m);
+    assert.match(stderr, /^ {2}All 4 have no token to use instead: this project has no tokens yet\.$/m);
+    assert.match(stderr, /^ {2}Run tokentidy generate to create tokens from the 1 value that repeats\.$/m);
+    assert.doesNotMatch(stderr, /tokentidy fix/);
+}));
+
 test('check --format table hides review items behind --review, and they never fail the check', () => withProject({ 'a.css': '.a { width: 300px; }\n' }, async (dir) => {
     const hidden = cli(dir, 'check', '.', '--format', 'table');
     assert.equal(hidden.status, 0);
