@@ -20,16 +20,32 @@ function runIn(cwd: string, ...args: string[]) {
     return spawnSync(process.execPath, [CLI_ENTRY, ...args], { encoding: 'utf8', cwd });
 }
 
-test('check prints one finding per line (file:line:column, severity, rule, property, value) and exits with 1', () => {
-    const { stdout, stderr, status } = run('check', project);
+test('check prints one line per value (file:line:column, severity, rule, property, value); isolated values are listed with --all and never fail', () => {
+    // Cada valor aparece uma vez e não tem token: isolado, então não falha
+    const { stdout, stderr, status } = run('check', project, '--all');
 
-    assert.equal(status, 1);
-    assert.equal(stderr, '3 violations, 0 review in 3 files\n');
+    assert.equal(status, 0);
+    assert.equal(stderr, '0 violations, 0 review in 3 files; 3 isolated (not errors)\n');
     assert.deepEqual(stdout.trim().split('\n'), [
-        `basic-project/src/App.jsx:2:32\tviolation\tcolor/hardcoded\tcolor\t#ff0000`,
-        `basic-project/src/App.scss:2:10\tviolation\tcolor/hardcoded\tcolor\t#ff0000`,
-        `basic-project/src/components/Button.css:2:12\tviolation\tspacing/hardcoded\tpadding\t12px`,
+        `basic-project/src/App.jsx:2:32\treview\tcolor/hardcoded\tcolor\t#ff0000`,
+        `basic-project/src/App.scss:2:10\treview\tcolor/hardcoded\tcolor\t#ff0000`,
+        `basic-project/src/components/Button.css:2:12\treview\tspacing/hardcoded\tpadding\t12px`,
     ]);
+});
+
+test('a value that repeats without a token fails check, one line per use, and exits with 1', async () => {
+    const dir = await tempDir();
+    try {
+        await writeFile(path.join(dir, 'package.json'), '{"name":"app"}');
+        await writeFile(path.join(dir, 'a.css'), '.a { color: #ff0000; }\n.b { color: #ff0000; }\n.c { color: #ff0000; }\n');
+        const { stdout, stderr, status } = runIn(dir, 'check');
+
+        assert.equal(status, 1);
+        assert.equal(stdout.trim().split('\n').length, 3);
+        assert.match(stderr, /^3 violations, 0 review in 1 file$/m);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
 });
 
 test('check with no hardcoded values prints nothing and exits with 0', () => {
@@ -39,21 +55,22 @@ test('check with no hardcoded values prints nothing and exits with 0', () => {
     assert.equal(stdout, '');
 });
 
-test('check --json prints only valid JSON to stdout', () => {
+test('check --json prints only valid JSON to stdout, with the group of each value', () => {
     const { stdout, status } = run('check', project, '--json');
 
-    assert.equal(status, 1);
+    // Os três valores são isolados: nada falha, mas continuam no JSON com o grupo
+    assert.equal(status, 0);
     const data = JSON.parse(stdout);
     assert.equal(data.filesAnalyzed, 4);
     assert.deepEqual(data.findings[1], {
         file: 'src/App.scss', line: 2, column: 10, offset: 16, endOffset: 23,
-        type: 'color', rule: 'color/hardcoded', property: 'color', value: '#ff0000', host: 'scss', selector: '.app', declaration: 0,
+        type: 'color', rule: 'color/hardcoded', property: 'color', value: '#ff0000', host: 'scss', selector: '.app', declaration: 0, group: 'isolated',
     });
     assert.deepEqual(data.errors, []);
 });
 
 test('a syntax error goes to stderr without stopping the other files', () => {
-    const { stdout, stderr, status } = run('check', 'css');
+    const { stdout, stderr, status } = run('check', 'css', '--all');
 
     assert.equal(status, 1);
     assert.match(stderr, /broken\.css:2:14\tsyntax error\tMissed semicolon/);
@@ -221,21 +238,21 @@ test('usage errors in generate exit with 2', () => {
 });
 
 test('check on one file inside a project reports paths from where it runs, with the summary on stderr', () => {
-    const { stdout, stderr, status } = runIn(project, 'check', path.join('src', 'App.scss'));
+    const { stdout, stderr, status } = runIn(project, 'check', path.join('src', 'App.scss'), '--all');
 
-    assert.equal(status, 1);
-    assert.equal(stdout, `src/App.scss:2:10\tviolation\tcolor/hardcoded\tcolor\t#ff0000\n`);
-    assert.equal(stderr, '1 violation, 0 review in 1 file\n');
+    assert.equal(status, 0);
+    assert.equal(stdout, `src/App.scss:2:10\treview\tcolor/hardcoded\tcolor\t#ff0000\n`);
+    assert.equal(stderr, '0 violations, 0 review in 1 file; 1 isolated (not errors)\n');
 });
 
 test('control characters in values are escaped in the text output', async () => {
     const dir = await copyFixture('clean-project');
     try {
         await writeFile(path.join(dir, 'evil.css'), '.a { font-family: "x\u001b[2Jy"; color: red; }\n');
-        const { stdout } = runIn(dir, 'check');
+        const { stdout } = runIn(dir, 'check', '--all');
 
         assert.doesNotMatch(stdout, /\u001b/);
-        assert.match(stdout, /evil\.css:1:\d+\tviolation\tcolor\/hardcoded\tcolor\tred/);
+        assert.match(stdout, /evil\.css:1:\d+\treview\tcolor\/hardcoded\tcolor\tred/);
     } finally {
         await rm(dir, { recursive: true });
     }

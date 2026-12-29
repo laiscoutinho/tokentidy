@@ -53,9 +53,9 @@ export const A = () => <ThemeProvider theme={custom}><b style={{ color: '#0a0b0c
 });
 
 test('a theme value is not suggested in CSS, and fix never writes it', async () => {
-    await withProject({ 'a.tsx': THEME, 'a.css': '.a { color: #123456; }\n' }, async (dir) => {
+    await withProject({ 'a.tsx': THEME, 'a.css': '.a { color: #123456; }\n.b { color: #123456; }\n.c { color: #123456; }\n' }, async (dir) => {
         const line = cli(dir, 'check', 'a.css').stdout;
-        assert.equal(line, 'a.css:1:13\tviolation\tcolor/hardcoded\tcolor\t#123456\n');
+        assert.equal(line, 'a.css:1:13\tviolation\tcolor/hardcoded\tcolor\t#123456\na.css:2:13\tviolation\tcolor/hardcoded\tcolor\t#123456\na.css:3:13\tviolation\tcolor/hardcoded\tcolor\t#123456\n');
         cli(dir, 'fix', '.');
         assert.equal(await readFile(path.join(dir, 'a.tsx'), 'utf8'), THEME);
     });

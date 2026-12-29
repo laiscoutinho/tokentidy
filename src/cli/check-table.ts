@@ -1,6 +1,7 @@
 // `check` para pessoas: uma tabela por arquivo e um resumo que diz o que fazer a seguir.
 import type { CheckResult } from '../check/enrich.ts';
 import type { MfeIssue } from '../check/microfrontends.ts';
+import { failsCheck } from '../check/group.ts';
 import type { Finding } from '../types.ts';
 import { normalizeFinding } from '../values/normalize.ts';
 import { count, paint, table, typeLabel } from './human.ts';
@@ -11,7 +12,7 @@ interface Row {
     line: number;
     column: number;
     cells: [string, string, string, string];
-    kind: 'violation' | 'review';
+    kind: 'violation' | 'review' | 'isolated';
     /** Declaração de onde o valor veio: valores da mesma declaração viram uma linha só. */
     declaration?: number;
 }
@@ -30,11 +31,11 @@ function suggestionCell(finding: Finding): string {
     return printable(`close: ${token} (${difference})`);
 }
 
-function rowsOf(result: CheckResult, microFrontends: readonly MfeIssue[]): Row[] {
+function rowsOf(result: CheckResult, microFrontends: readonly MfeIssue[], showAll: boolean): Row[] {
     const at = (item: { file: string; line: number; column: number }) => ({ file: item.file, line: item.line, column: item.column });
     const value = (text: string) => printable(oneLine(text));
     return [
-        ...result.findings.map((f): Row => ({ ...at(f), ...declarationOf(f), kind: 'violation', cells: [typeLabel(f.type), printable(f.property), value(f.value), suggestionCell(f)] })),
+        ...result.findings.filter((f) => failsCheck(f) || showAll).map((f): Row => ({ ...at(f), ...declarationOf(f), kind: failsCheck(f) ? 'violation' : 'isolated', cells: [typeLabel(f.type), printable(f.property), value(f.value), suggestionCell(f)] })),
         ...result.review.map((r): Row => ({ ...at(r), ...declarationOf(r), kind: 'review', cells: [`check ${typeLabel(r.type)}`, printable(r.property), value(r.value), printable(r.message)] })),
         ...result.aliasHints.map((h): Row => ({ ...at(h), kind: 'review', cells: ['semantic name', printable(h.property), printable(h.token), `use ${printable(h.alias)}: it names the role of this color`] })),
         ...microFrontends.map((m): Row => ({ ...at(m), kind: m.severity === 'violation' ? 'violation' : 'review', cells: ['micro-frontend', printable(m.property), value(m.value), printable(m.detail)] })),
@@ -63,14 +64,14 @@ function mergeDeclarations(rows: readonly Row[]): Row[] {
 }
 
 /** Sem `--review`, a tabela mostra só as violações; as revisões ficam no rodapé, contadas. */
-export function printCheckTable(result: CheckResult, microFrontends: readonly MfeIssue[], baselined: number, showReview = false): void {
-    const rows = mergeDeclarations(rowsOf(result, microFrontends).filter((row) => showReview || row.kind === 'violation'));
+export function printCheckTable(result: CheckResult, microFrontends: readonly MfeIssue[], baselined: number, showReview = false, showAll = false): void {
+    const rows = mergeDeclarations(rowsOf(result, microFrontends, showAll).filter((row) => showReview || row.kind !== 'review'));
     const out: string[] = [];
     for (const [file, ofFile] of Map.groupBy(rows, (row) => row.file)) {
         out.push(paint(['bold', 'underline'], display(result, file), process.stdout));
         out.push(...table(['Line', 'Type', 'Property', 'Value', 'Use instead'], ofFile.map((row) => {
             const where = `${row.line}:${row.column}`;
-            return [row.kind === 'review' ? paint('yellow', where, process.stdout) : where, ...row.cells];
+            return [row.kind === 'review' ? paint('yellow', where, process.stdout) : row.kind === 'isolated' ? paint('gray', where, process.stdout) : where, ...row.cells];
         }), { max: [8, 18, 22, 28] }));
         out.push('');
     }
@@ -78,16 +79,18 @@ export function printCheckTable(result: CheckResult, microFrontends: readonly Mf
         process.stdout.write(`${out.join('\n')}\n`);
     }
     printHumanDiagnostics(result);
-    printCheckFooter(result, microFrontends, baselined, showReview);
+    printCheckFooter(result, microFrontends, baselined, showReview, showAll);
 }
 
 /** O que foi achado e o próximo passo, em frases. Nada aparece quando o projeto está limpo e sem avisos. */
-function printCheckFooter(result: CheckResult, microFrontends: readonly MfeIssue[], baselined: number, showReview: boolean): void {
-    const { findings, review } = result;
+function printCheckFooter(result: CheckResult, microFrontends: readonly MfeIssue[], baselined: number, showReview: boolean, showAll: boolean): void {
+    const { review } = result;
+    const findings = result.findings.filter(failsCheck);
+    const isolated = result.findings.length - findings.length;
     const reviewCount = review.length + result.aliasHints.length + microFrontends.filter((m) => m.severity !== 'violation').length;
     const lines: string[] = [];
     if (findings.length === 0) {
-        lines.push(paint('green', '✔ No hardcoded values found.'));
+        lines.push(paint('green', isolated > 0 ? '✔ No hardcoded value needs a token.' : '✔ No hardcoded values found.'));
     } else {
         const files = new Set(findings.map((f) => f.file)).size;
         lines.push(paint('red', `✖ ${count(findings.length, 'hardcoded value')} in ${count(files, 'file')}.`));
@@ -105,6 +108,10 @@ function printCheckFooter(result: CheckResult, microFrontends: readonly MfeIssue
         } else if (repeated > 0) {
             lines.push(`  ${count(repeated, 'value repeats', 'values repeat')} without a token: run ${paint('cyan', 'tokentidy generate')} to create ${repeated === 1 ? 'it' : 'them'}.`);
         }
+    }
+    if (isolated > 0) {
+        const hint = showAll ? 'listed above' : `${paint('cyan', 'tokentidy check --all')} lists them`;
+        lines.push(paint('gray', `  ${count(isolated, 'value is', 'values are')} used fewer times than the generate minimum, with no token: not errors. ${hint}.`));
     }
     if (reviewCount > 0 && showReview) {
         lines.push(`  ${count(reviewCount, 'item')} marked "check" ${reviewCount === 1 ? 'is not an error' : 'are not errors'}: take a look and decide.`);

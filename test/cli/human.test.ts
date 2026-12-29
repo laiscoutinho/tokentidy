@@ -63,8 +63,10 @@ test('check --format table without tokens: the footer says why "Use instead" is 
     const { stdout, stderr, status } = cli(dir, 'check', '.', '--format', 'table');
     assert.equal(status, 1);
     assert.match(stdout, /1:15 +spacing +padding +10px +—/);
-    assert.match(stderr, /^✖ 4 hardcoded values in 1 file\.$/m);
-    assert.match(stderr, /^ {2}All 4 have no token to use instead: this project has no tokens yet\.$/m);
+    assert.doesNotMatch(stdout, /#4f46e5/);
+    assert.match(stderr, /^✖ 3 hardcoded values in 1 file\.$/m);
+    assert.match(stderr, /^ {2}1 value is used fewer times than the generate minimum, with no token: not errors\./m);
+    assert.match(stderr, /^ {2}All 3 have no token to use instead: this project has no tokens yet\.$/m);
     assert.match(stderr, /^ {2}Run tokentidy generate to create tokens from the 1 value that repeats\.$/m);
     assert.doesNotMatch(stderr, /tokentidy fix/);
 }));
@@ -84,7 +86,7 @@ test('check --format table hides review items behind --review, and they never fa
 test('check --format table shows one row per declaration; --json keeps one item per value, with its declaration', () => withProject({
     'a.css': '.a { padding: 4px 8px 4px 8px; border: 1px solid #cccccc; }\n',
 }, async (dir) => {
-    const { stdout } = cli(dir, 'check', '.', '--format', 'table');
+    const { stdout } = cli(dir, 'check', '.', '--format', 'table', '--all');
     assert.match(stdout, /1:15 +spacing +padding +4px 8px 4px 8px +—\n/);
     assert.match(stdout, /1:40 +border width, col… +border +1px #cccccc +—\n/);
     assert.equal(stdout.match(/^ {2}1:/gm)?.length, 2);

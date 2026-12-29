@@ -36,7 +36,8 @@ test('check names the exact token, as a sixth column and in the JSON, and writes
     const { stdout, status } = cli(dir, 'check');
     assert.equal(status, 1);
     const lines = stdout.trim().split('\n').map((l) => l.split('\t'));
-    assert.deepEqual(lines.map((l) => [l[3], l[5]]), [['margin', '--spacing-4'], ['color', '--brand'], ['font-size', undefined]]);
+    // `font-size` não tem token e aparece uma vez: é isolado, não linha da tabela
+    assert.deepEqual(lines.map((l) => [l[3], l[5]]), [['margin', '--spacing-4'], ['color', '--brand']]);
     assert.deepEqual(json(dir).findings[0].suggestion, { token: '--spacing-4', match: 'exact' });
     assert.deepEqual((await readdir(dir)).sort(), before);
     assert.equal(await readFile(path.join(dir, 'a.css'), 'utf8'), '.b { margin: 16px; color: #4f46e5; font-size: 13px; }\n');
@@ -284,7 +285,8 @@ test('distance helpers', () => {
 test('--summary: per type, hardcoded values and uses of a token; the exit code does not change', async () => {
     const dir = await project({ 'a.css': `${SPACING}.b { padding: 8px; color: #111111; border: 1px solid var(--brand); margin: var(--typo); }\n` });
     const result = cli(dir, 'check', '--summary');
-    assert.equal(result.status, 1);
+    // Cada valor aparece uma vez e não tem token: isolados, então a saída é 0, como sem --summary
+    assert.equal(result.status, cli(dir, 'check').status);
     assert.deepEqual(result.stdout.trim().split('\n'), ['border-width\t1\t0', 'color\t1\t2', 'spacing\t1\t1']);
     assert.deepEqual(json(dir, '--summary').summary.map((s: { type: string }) => s.type), ['border-width', 'color', 'spacing']);
 });
@@ -301,7 +303,8 @@ test('--format github: annotations with the file position, and escaped text', as
     const result = cli(dir, 'check', '--format', 'github');
     const lines = result.stdout.trim().split('\n');
     assert.equal(result.status, 1);
-    assert.ok(lines.some((line) => line.startsWith('::error file=a%2Cb.css,line=1,col=13,title=color/hardcoded::')), lines.join('\n'));
+    // `#111111` aparece uma vez e não tem token: é isolado, sem anotação de erro
+    assert.ok(!lines.some((line) => line.includes('a%2Cb.css,line=1,')), lines.join('\n'));
     assert.ok(lines.some((line) => line.startsWith('::notice file=a%2Cb.css,line=2,')), lines.join('\n'));
     assert.ok(lines.some((line) => line.startsWith('::error file=bad.css,') && line.includes('title=syntax-error')), lines.join('\n'));
 });

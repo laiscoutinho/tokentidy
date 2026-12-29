@@ -71,6 +71,12 @@ export interface Finding {
      * O autofix precisa saber: funções do SCSS rodam no build e não aceitam `var()`.
      */
     function?: string;
+    /**
+     * Grupo no `check` (só ele o preenche): `token` tem token exato, `near` tem um token próximo,
+     * `candidate` repete o bastante para o `generate` criar um token, `isolated` não repete e não tem token.
+     * Só `isolated` não falha o `check`; sem grupo (fora da análise de tokens), o achado é erro.
+     */
+    group?: 'token' | 'near' | 'candidate' | 'isolated';
     /** Unidade de um número escrito sem ela, que o host completa (`padding: 8` no React = `px`; `[style.width.rem]="2"` = `rem`). */
     impliedUnit?: string;
     /**

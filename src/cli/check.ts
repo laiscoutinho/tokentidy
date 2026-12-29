@@ -8,6 +8,7 @@ import type { AnalysisResult } from '../analysis/analyze.ts';
 import { CONFIG_FILE, analysisOptions, loadConfig } from '../project/config.ts';
 import type { Config } from '../project/config.ts';
 import { findProjectRoot } from '../project/scope.ts';
+import { failsCheck } from '../check/group.ts';
 import type { Finding } from '../types.ts';
 import { normalizeFinding } from '../values/normalize.ts';
 import { EXIT, JSON_SCHEMA_VERSION, UsageError } from './errors.ts';
@@ -21,6 +22,7 @@ interface CheckOptions {
     summary?: boolean;
     format?: string;
     review?: boolean;
+    all?: boolean;
 }
 
 /**
@@ -45,6 +47,7 @@ export function registerCheck(program: Command): void {
         .option('--print-baseline', 'print a baseline of the current violations to stdout and exit 0')
         .option('--summary', 'print, per token type, how many values are hardcoded and how many uses go through a token')
         .option('--review', 'also show, in the table, the values to review (sizes, hacks, semantic names); they never fail the check')
+        .option('--all', 'also list the isolated values: used fewer times than the generate minimum, with no token (they never fail the check)')
         .option('--format <format>', 'output format: table (default in a terminal), text (one line per value, tab-separated; default in pipes and CI) or github (annotations for GitHub Actions)')
         .action(runCheck);
 }
@@ -77,26 +80,26 @@ async function runCheck(paths: string[], options: CheckOptions): Promise<void> {
     // Conta antes do baseline: aceitar a dívida não a faz sumir da medição
     const summary = options.summary ? (await import('../check/summary.ts')).summarize(analysis) : undefined;
 
-    let baselined = 0;
-    let scoped = analysis;
-    if (options.baseline !== undefined) {
-        const { applyBaseline, readBaseline } = await import('../check/baseline.ts');
-        const outcome = applyBaseline(analysis.findings, await readBaseline(options.baseline), { partial: analysis.partial });
-        baselined = outcome.baselined;
-        scoped = { ...analysis, findings: outcome.findings, warnings: [...analysis.warnings, ...outcome.stale] };
-    }
-
+    // Os grupos são calculados antes do baseline: aceitar a dívida não pode tirar um valor do grupo de repetidos
     const { enrichCheck } = await import('../check/enrich.ts');
-    const result = await enrichCheck(scoped, {
+    const enriched = await enrichCheck(analysis, {
         tokensDir: path.resolve(analysis.root, config.output),
         minOccurrences: config.minOccurrences,
         gridBase: config.gridBase,
     });
+    let baselined = 0;
+    let result = enriched;
+    if (options.baseline !== undefined) {
+        const { applyBaseline, readBaseline } = await import('../check/baseline.ts');
+        const outcome = applyBaseline(enriched.findings, await readBaseline(options.baseline), { partial: analysis.partial });
+        baselined = outcome.baselined;
+        result = { ...enriched, findings: outcome.findings, warnings: [...analysis.warnings, ...outcome.stale] };
+    }
     const { analyzeMicroFrontends, detectProjects } = await import('../check/microfrontends.ts');
     const projects = await detectProjects(paths.length > 0 ? paths : ['.'], analysis.root);
     const microFrontends = projects.length >= 2 ? await analyzeMicroFrontends(analysis, projects) : [];
     const collisions = microFrontends.some((issue) => issue.severity === 'violation');
-    process.exitCode = result.findings.length > 0 || result.errors.length > 0 || collisions ? EXIT.findings : EXIT.ok;
+    process.exitCode = result.findings.some(failsCheck) || result.errors.length > 0 || collisions ? EXIT.findings : EXIT.ok;
 
     if (options.json) {
         // `elements` é insumo interno das guardas, e pode ser enorme
@@ -114,7 +117,7 @@ async function runCheck(paths: string[], options: CheckOptions): Promise<void> {
     if (options.format === 'github') {
         const { githubAnnotations } = await import('../check/github.ts');
         // Relativo à pasta atual: no Actions é a raiz do repositório, que pode não ser a do projeto
-        const annotations = githubAnnotations({ ...result, microFrontends }, (file) => display(result, file).replaceAll('\\', '/'));
+        const annotations = githubAnnotations({ ...result, findings: result.findings.filter(failsCheck), microFrontends }, (file) => display(result, file).replaceAll('\\', '/'));
         if (annotations.length > 0) {
             process.stdout.write(`${annotations.join('\n')}\n`);
         }
@@ -141,13 +144,13 @@ async function runCheck(paths: string[], options: CheckOptions): Promise<void> {
     // Tabela para pessoas: no terminal, ou pedida. Em pipe e no CI, o formato de linhas abaixo
     if (human) {
         const { printCheckTable } = await import('./check-table.ts');
-        printCheckTable(result, microFrontends, baselined, options.review === true);
+        printCheckTable(result, microFrontends, baselined, options.review === true, options.all === true);
         return;
     }
 
     // Um item por linha, campos separados por tab: fácil de usar com grep/sort/awk
     const lines = [
-        ...result.findings.map((item) => ({ item, severity: 'violation' })),
+        ...result.findings.filter((item) => failsCheck(item) || options.all === true).map((item) => ({ item, severity: failsCheck(item) ? 'violation' : 'review' })),
         ...result.review.map((item) => ({ item, severity: 'review' })),
         ...result.aliasHints.map((hint) => ({ item: { ...hint, rule: 'token/prefer-alias', value: hint.token, suggestion: { token: hint.alias, match: 'exact' as const } }, severity: 'suggestion' })),
         ...microFrontends.map((item) => ({ item, severity: item.severity as string })),

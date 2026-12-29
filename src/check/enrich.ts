@@ -55,8 +55,18 @@ export async function enrichCheck(result: AnalysisResult, options: EnrichOptions
     const index = await projectTokenIndex(result, tokensDir).catch(() => undefined);
     if (!index || index.size === 0) {
         // Sem token nenhum, todo valor repetido é candidato: a saída diz quantos o `generate` criaria
-        const repeated = index ? repeatedValues(result.findings.filter((f) => !insideTokens(f.file)), index, minOccurrences) : [];
-        return { ...result, repeatedWithoutToken: repeated, unusedTokens, aliasHints: hints, noTokens: index !== undefined };
+        const outside = result.findings.filter((f) => !insideTokens(f.file));
+        const repeated = index ? repeatedValues(outside, index, minOccurrences) : [];
+        const repeatedSet = new Set(repeated);
+        const outsideSet = new Set(outside);
+        // Sem índice não se sabe o que é token: nenhum achado ganha grupo e todos continuam erros
+        const findings = !index ? result.findings : result.findings.map((f) => {
+            if (repeatedSet.has(f)) {
+                return { ...f, group: 'candidate' as const };
+            }
+            return outsideSet.has(f) ? { ...f, group: 'isolated' as const } : f;
+        });
+        return { ...result, findings, repeatedWithoutToken: repeated, unusedTokens, aliasHints: hints, noTokens: index !== undefined };
     }
 
     const candidates = result.findings.filter((f) => !insideTokens(f.file));
@@ -79,6 +89,8 @@ export async function enrichCheck(result: AnalysisResult, options: EnrichOptions
         }
     }
     const withoutSuggestion: Finding[] = [];
+    const repeatedWithoutToken = repeatedValues(plan.withoutToken, index, minOccurrences);
+    const repeatedSet = new Set(repeatedWithoutToken);
     for (const finding of plan.withoutToken) {
         const theme = JS_HOSTS.has(finding.host) ? index.lookup(finding.type, normalizeFinding(finding)).find((c) => c.form === 'js-theme') : undefined;
         if (theme) {
@@ -93,15 +105,26 @@ export async function enrichCheck(result: AnalysisResult, options: EnrichOptions
         }
     }
     const themeOnly = themeOnlyMatches(withoutSuggestion, result.definitions);
+    // Valor de tema continua erro (como antes): só o uso sem nada a fazer deixa de falhar
+    const themeKeys = new Set(themeOnly.map((r) => `${r.file}\u0000${r.offset}`));
+    // Valor que já tem token no índice (mesmo sem sugestão aqui, p.ex. tema JS em CSS) nunca é isolado
+    const isolatedSet = new Set(withoutSuggestion.filter((f) => !themeKeys.has(`${f.file}\u0000${f.offset}`)
+        && index.lookup(f.type, normalizeFinding(f)).length === 0));
 
     return {
         ...result,
         findings: result.findings.map((f) => {
             const suggestion = suggestions.get(f);
-            return suggestion ? { ...f, suggestion } : f;
+            if (suggestion) {
+                return { ...f, suggestion, group: suggestion.match === 'exact' ? 'token' as const : 'near' as const };
+            }
+            if (repeatedSet.has(f)) {
+                return { ...f, group: 'candidate' as const };
+            }
+            return isolatedSet.has(f) ? { ...f, group: 'isolated' as const } : f;
         }),
         review: themeOnly.length > 0 ? [...result.review, ...themeOnly].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) || a.line - b.line || a.column - b.column) : result.review,
-        repeatedWithoutToken: repeatedValues(plan.withoutToken, index, minOccurrences),
+        repeatedWithoutToken,
         unusedTokens,
         aliasHints: hints,
         noTokens: false,

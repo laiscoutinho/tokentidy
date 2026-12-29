@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { AnalysisResult } from '../analysis/analyze.ts';
+import { failsCheck } from '../check/group.ts';
 import { skipReasonText } from './human.ts';
 
 // Controles C0/C1 (ESC inicia sequências ANSI e OSC) e marcas bidi (mudam a ordem do texto na tela, "Trojan Source")
@@ -69,8 +70,13 @@ export function printCheckSummary(result: AnalysisResult, baselined = 0): void {
     if (findings.length + review.length + ignored + skipped.length + baselined === 0) {
         return;
     }
+    const failing = findings.filter(failsCheck);
+    const isolated = findings.length - failing.length;
     const files = new Set([...findings, ...review].map((item) => item.file)).size;
-    const parts = [`${findings.length} ${findings.length === 1 ? 'violation' : 'violations'}, ${review.length} review in ${files} ${files === 1 ? 'file' : 'files'}`];
+    const parts = [`${failing.length} ${failing.length === 1 ? 'violation' : 'violations'}, ${review.length} review in ${files} ${files === 1 ? 'file' : 'files'}`];
+    if (isolated > 0) {
+        parts.push(`${isolated} isolated (not errors)`);
+    }
     if (baselined > 0) {
         parts.push(`${baselined} in the baseline`);
     }

@@ -75,9 +75,10 @@ test('a tilde import and a hoisted package are found; custom properties come alo
 });
 
 test('a local file with the same name wins over the package', async () => {
-    const dir = await project({ ...DS, 'src/@acme/ds.scss': '$local: #111111;\n', 'src/a.scss': '@use "@acme/ds" as *;\n.a { color: #4f46e5; }\n' });
+    // Três usos: sem token, um valor só é isolado (não falha); repetido, é o caso que o `check` acusa
+    const dir = await project({ ...DS, 'src/@acme/ds.scss': '$local: #111111;\n', 'src/a.scss': '@use "@acme/ds" as *;\n.a { color: #4f46e5; }\n.b { color: #4f46e5; }\n.c { color: #4f46e5; }\n' });
     try {
-        assert.equal(cli(dir, 'check', 'src/a.scss').stdout, 'src/a.scss:2:13\tviolation\tcolor/hardcoded\tcolor\t#4f46e5\n');
+        assert.equal(cli(dir, 'check', 'src/a.scss').stdout, 'src/a.scss:2:13\tviolation\tcolor/hardcoded\tcolor\t#4f46e5\nsrc/a.scss:3:13\tviolation\tcolor/hardcoded\tcolor\t#4f46e5\nsrc/a.scss:4:13\tviolation\tcolor/hardcoded\tcolor\t#4f46e5\n');
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
@@ -94,7 +95,7 @@ test('a package entry cannot walk out of the package, and cycles end', async () 
         'src/a.scss': '@use "evil" as *;\n@use "loop" as *;\n.a { color: #4f46e5; border-color: #010203; }\n',
     });
     try {
-        const { stdout } = cli(dir, 'check', 'src/a.scss');
+        const { stdout } = cli(dir, 'check', 'src/a.scss', '--all');
         assert.match(stdout, /\t#4f46e5\n/);
         assert.match(stdout, /\t#010203\t\$a\n/);
     } finally {
